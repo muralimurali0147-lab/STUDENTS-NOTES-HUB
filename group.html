@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NotesHub |  Student Groupchat</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://meet.jit.si/external_api.js"></script>
+    
+    <style>
+        :root {
+            --bg: #020617; --side: #0a0e17; --accent: #38bdf8; 
+            --purple: #818cf8; --text: #f8fafc; --dim: #94a3b8;
+            --glass: rgba(15, 23, 42, 0.6); --border: rgba(255, 255, 255, 0.08);
+            --danger: #f43f5e;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); color: var(--text); 
+            display: flex; height: 100vh; overflow: hidden;
+            background-image: radial-gradient(circle at 50% -20%, #1e293b 0%, transparent 50%);
+        }
+
+        /* --- JOIN SCREEN --- */
+        #join-screen {
+            position: fixed; inset: 0; background: var(--bg); z-index: 2000;
+            display: flex; align-items: center; justify-content: center;
+            backdrop-filter: blur(20px);
+        }
+        .join-card {
+            background: var(--glass); border: 1px solid var(--border);
+            padding: 3rem; border-radius: 32px; width: 400px; text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .join-card h2 { margin-bottom: 10px; font-weight: 800; }
+        .join-card input {
+            width: 100%; padding: 15px; border-radius: 12px; border: 1px solid var(--border);
+            background: rgba(255,255,255,0.05); color: white; margin: 20px 0; outline: none;
+            text-align: center; font-weight: 600;
+        }
+        .join-card button {
+            width: 100%; padding: 15px; border-radius: 12px; border: none;
+            background: var(--accent); color: #000; font-weight: 800; cursor: pointer;
+            transition: 0.3s;
+        }
+
+        /* SIDEBAR */
+        .sidebar { 
+            width: 80px; background: var(--side); border-right: 1px solid var(--border); 
+            display: flex; flex-direction: column; align-items: center; padding: 2rem 0; gap: 2rem;
+            transition: 0.3s; z-index: 100;
+        }
+        .sidebar:hover { width: 220px; align-items: flex-start; padding: 2rem 1.5rem; }
+        .nav-icon { 
+            width: 45px; height: 45px; background: var(--glass); border-radius: 14px; 
+            display: flex; align-items: center; justify-content: center; font-size: 1.2rem; cursor: pointer;
+            transition: 0.3s; border: 1px solid var(--border); position: relative;
+        }
+        .nav-icon:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.1); }
+        .nav-label { position: absolute; left: 60px; opacity: 0; font-weight: 700; font-size: 0.85rem; white-space: nowrap; transition: 0.2s; }
+        .sidebar:hover .nav-label { opacity: 1; }
+
+        /* MAIN LAYOUT */
+        .collab-space { flex: 1; display: grid; grid-template-columns: 1fr 320px; overflow: hidden; opacity: 0; transition: 1s; }
+        .space-active { opacity: 1; }
+
+        /* CHAT SECTION */
+        .chat-section { display: flex; flex-direction: column; border-right: 1px solid var(--border); }
+        .chat-header { padding: 1.5rem 2rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .live-tag { background: rgba(16, 185, 129, 0.1); color: #10b981; padding: 4px 10px; border-radius: 20px; font-size: 0.6rem; font-weight: 800; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        .messages { flex: 1; overflow-y: auto; padding: 2rem; display: flex; flex-direction: column; gap: 1.2rem; }
+        .msg-bubble { max-width: 75%; animation: slideIn 0.3s ease forwards; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .bubble-content { padding: 12px 16px; border-radius: 18px; font-size: 0.85rem; line-height: 1.5; border: 1px solid var(--border); position: relative; }
+        .received .bubble-content { background: var(--glass); border-bottom-left-radius: 4px; }
+        .sent .bubble-content { background: linear-gradient(135deg, var(--accent), var(--purple)); color: #000; font-weight: 600; border-bottom-right-radius: 4px; }
+        .sent { align-self: flex-end; }
+
+        .input-area { padding: 1.5rem 2rem; }
+        .input-pill { background: #1e293b; border: 1px solid var(--border); border-radius: 20px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; }
+        .input-pill input { flex: 1; background: transparent; border: none; color: #fff; padding: 8px; outline: none; }
+
+        /* CALL WINDOW */
+        #call-window { 
+            display: none; position: fixed; inset: 5%; background: #000; border-radius: 30px; 
+            border: 2px solid var(--accent); z-index: 1001; overflow: hidden;
+        }
+
+        /* RESOURCE PANEL */
+        .resource-sidebar { padding: 2rem; background: rgba(2, 6, 23, 0.4); display: flex; flex-direction: column; gap: 2rem; overflow-y: auto; }
+        .member-list { display: flex; flex-direction: column; gap: 10px; }
+        .member-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: rgba(255,255,255,0.03); border-radius: 10px; font-size: 0.8rem; font-weight: 600; }
+        .online-dot { width: 8px; height: 8px; background: #10b981; border-radius: 50%; margin-right: 8px; }
+        .del-mem { color: var(--danger); cursor: pointer; font-size: 0.9rem; opacity: 0.6; transition: 0.3s; }
+        .del-mem:hover { opacity: 1; }
+
+        .add-member-box { display: flex; gap: 5px; margin-top: 10px; }
+        .add-member-box input { flex: 1; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; color: #fff; padding: 8px; font-size: 0.75rem; outline: none; }
+        .add-btn { background: var(--accent); border: none; padding: 5px 10px; border-radius: 8px; font-weight: 800; cursor: pointer; }
+
+        /* SETTINGS OVERLAY */
+        #settings-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.8); backdrop-filter: blur(10px); z-index: 1500;
+            align-items: center; justify-content: center;
+        }
+        .settings-card { background: var(--side); border: 1px solid var(--border); padding: 2rem; border-radius: 24px; width: 350px; }
+        .settings-option { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; font-size: 0.85rem; }
+        
+        .btn-call { 
+            width: 100%; padding: 14px; border-radius: 15px; border: none; font-weight: 800; cursor: pointer; 
+            transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 10px;
+        }
+        .video-btn { background: var(--accent); color: #000; }
+        .voice-btn { background: rgba(255,255,255,0.05); color: #fff; border: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+
+    <div id="join-screen">
+        <div class="join-card">
+            <div style="font-size: 3rem; margin-bottom: 10px;">🛡️</div>
+            <h2>Join student Groupchat</h2>
+            <p style="color:var(--dim); font-size: 0.8rem;">Enter your username to access the hub</p>
+            <input type="text" id="usernameInput" placeholder="Your Name..." maxlength="15">
+            <button onclick="enterChat()">ACCESS GROUP CHAT</button>
+        </div>
+    </div>
+
+    <nav class="sidebar">
+        <div class="nav-icon" onclick="location.href='dashboard.html'">🏠<span class="nav-label">Dashboard</span></div>
+        <div class="nav-icon" style="border-color:var(--accent);">👥<span class="nav-label">Neural Group</span></div>
+        <div class="nav-icon" onclick="location.href='planner.html'">📅<span class="nav-label">Exam Planner</span></div>
+        <div class="nav-icon" style="margin-top: auto;" onclick="toggleSettings()">⚙️<span class="nav-label">Settings</span></div>
+    </nav>
+
+    <div id="settings-overlay">
+        <div class="settings-card">
+            <h3 style="margin-bottom: 1.5rem;">Group Settings ⚙️</h3>
+            <div class="settings-option">
+                <span>Mute Notifications</span>
+                <input type="checkbox">
+            </div>
+            <div class="settings-option">
+                <span>Encrypted Mode</span>
+                <input type="checkbox" checked disabled>
+            </div>
+            <div class="settings-option">
+                <span>Public Visibility</span>
+                <input type="checkbox">
+            </div>
+            <button onclick="toggleSettings()" style="width:100%; padding:10px; border-radius:10px; border:none; background:var(--glass); color:white; cursor:pointer;">Close</button>
+        </div>
+    </div>
+
+    <div id="call-window">
+        <button onclick="endCall()" style="position:absolute; top:20px; right:20px; z-index:2000; background:var(--danger); border:none; color:white; padding:10px 20px; border-radius:12px; cursor:pointer; font-weight:800;">END CALL ✖</button>
+        <div id="jitsi-container" style="width: 100%; height: 100%;"></div>
+    </div>
+
+    <div class="collab-space" id="mainSpace">
+        <section class="chat-section">
+            <header class="chat-header">
+                <div>
+                    <h3 id="groupName">Engineering Hub</h3>
+                    <p style="font-size: 0.7rem; color: var(--dim);" id="activeCount">0 Members Online</p>
+                </div>
+                <div class="live-tag">SECURE HUDDLE</div>
+            </header>
+
+            <div class="messages" id="chatStream">
+                <div class="msg-bubble received">
+                    <p style="font-size: 0.6rem; font-weight: 800; color: var(--accent); margin-bottom: 4px;">System Bot</p>
+                    <div class="bubble-content">Welcome to the encrypted study session! 🚀</div>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <div class="input-pill">
+                    <input type="text" id="chatMsg" placeholder="Type a message..." onkeypress="if(event.key === 'Enter') postMsg()">
+                    <button onclick="postMsg()" style="background:var(--accent); border:none; padding:8px 15px; border-radius:12px; font-weight:800; cursor:pointer; color:#000;">SEND</button>
+                </div>
+            </div>
+        </section>
+
+        <aside class="resource-sidebar">
+            <div>
+                <p style="font-size: 0.65rem; font-weight: 800; color: var(--dim); letter-spacing: 2px; margin-bottom: 1rem;">MANAGE MEMBERS</p>
+                <div class="member-list" id="memberList"></div>
+                
+                <div class="add-member-box">
+                    <input type="text" id="newMemberName" placeholder="Enter name...">
+                    <button class="add-btn" onclick="addNewMember()">ADD</button>
+                </div>
+            </div>
+
+            <div>
+                <p style="font-size: 0.65rem; font-weight: 800; color: var(--dim); letter-spacing: 2px; margin-bottom: 1rem;">COLLABORATION</p>
+                <button class="btn-call video-btn" onclick="startCall()">🎥 VIDEO CALL</button>
+                <button class="btn-call voice-btn" onclick="startCall()">📞 VOICE ONLY</button>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        let currentUser = "";
+        let members = [];
+        const chatStream = document.getElementById('chatStream');
+        const memberList = document.getElementById('memberList');
+
+        function enterChat() {
+            const input = document.getElementById('usernameInput');
+            if(input.value.trim() === "") {
+                alert("Please enter a valid username!");
+                return;
+            }
+            currentUser = input.value;
+            document.getElementById('join-screen').style.display = 'none';
+            document.getElementById('mainSpace').classList.add('space-active');
+            
+            addNewMember(currentUser, true);
+            systemNotify(`${currentUser} joined the session`);
+        }
+
+        function addNewMember(name = "", isSelf = false) {
+            const memberName = name || document.getElementById('newMemberName').value.trim();
+            if(!memberName) return;
+
+            const id = Date.now();
+            members.push({ id, name: memberName, isSelf });
+            
+            renderMembers();
+            if(!isSelf) {
+                document.getElementById('newMemberName').value = "";
+                systemNotify(`${memberName} was added to the group`);
+            }
+        }
+
+        function deleteMember(id) {
+            const member = members.find(m => m.id === id);
+            if(member.isSelf) {
+                alert("You cannot delete yourself!");
+                return;
+            }
+            if(confirm(`Remove ${member.name} from group?`)) {
+                members = members.filter(m => m.id !== id);
+                renderMembers();
+                systemNotify(`${member.name} was removed`);
+            }
+        }
+
+        function renderMembers() {
+            memberList.innerHTML = "";
+            members.forEach(m => {
+                const item = document.createElement('div');
+                item.className = 'member-item';
+                item.innerHTML = `
+                    <div style="display:flex; align-items:center;">
+                        <div class="online-dot"></div>
+                        ${m.name} ${m.isSelf ? '(You)' : ''}
+                    </div>
+                    ${!m.isSelf ? `<span class="del-mem" onclick="deleteMember(${m.id})">🗑️</span>` : ''}
+                `;
+                memberList.appendChild(item);
+            });
+            document.getElementById('activeCount').innerText = `${members.length} Members Online`;
+        }
+
+        function postMsg() {
+            const input = document.getElementById('chatMsg');
+            if(input.value.trim() === "") return;
+
+            const msgHtml = `
+                <div class="msg-bubble sent">
+                    <div class="bubble-content">${input.value}</div>
+                </div>
+            `;
+            chatStream.insertAdjacentHTML('beforeend', msgHtml);
+            input.value = "";
+            chatStream.scrollTop = chatStream.scrollHeight;
+        }
+
+        function systemNotify(text) {
+            const note = document.createElement('div');
+            note.style = "text-align:center; font-size:0.6rem; color:var(--dim); margin: 10px 0; text-transform:uppercase; letter-spacing:1px;";
+            note.innerText = text;
+            chatStream.appendChild(note);
+        }
+
+        function toggleSettings() {
+            const overlay = document.getElementById('settings-overlay');
+            overlay.style.display = (overlay.style.display === 'flex') ? 'none' : 'flex';
+        }
+
+        let api = null;
+        function startCall() {
+            document.getElementById('call-window').style.display = 'block';
+            const domain = 'meet.jit.si';
+            const options = {
+                roomName: 'NotesHub_Neural_Group_2026',
+                width: '100%',
+                height: '100%',
+                parentNode: document.getElementById('jitsi-container'),
+                userInfo: { displayName: currentUser }
+            };
+            api = new JitsiMeetExternalAPI(domain, options);
+        }
+
+        function endCall() {
+            if(api) api.dispose();
+            document.getElementById('call-window').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
